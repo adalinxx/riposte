@@ -2,11 +2,18 @@ name: Live
 
 # Riposte as readers meet it, every hour: the deployed hosts, fee sponsor and
 # Pages site, which the Test workflow's private stack never sees. A failure
-# fails the run, and GitHub mails the owner.
+# fails the run, and GitHub mails the owner. The hourly run only reads: a
+# comment on mainnet is kept for good, so one is posted only when a person
+# starts the run and ticks "post".
 on:
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
+    inputs:
+      post:
+        description: Post one real, permanent comment on mainnet
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,7 +27,7 @@ env:
 
 jobs:
   comment:
-    name: A comment on testnet, sponsored, landed and read from ams
+    name: The hosts and fee sponsor serve Riposte
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -28,7 +35,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - run: node e2e/live.mjs
+      - run: node e2e/live.mjs ${{ inputs.post && '--post' || '' }}
 
   pages:
     name: The Pages site shows the guestbook

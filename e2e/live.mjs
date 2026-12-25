@@ -1,5 +1,7 @@
 // Riposte as a reader meets it now: the deployed hosts, the deployed fee
-// sponsor and the trial chain, not a private stack. A new account with no
+// sponsor and the mainnet chain, not a private stack. By default it only
+// reads: the sponsor prices the chain, and iad and ams both serve the thread.
+// With --post, which writes to mainnet for good, a new account with no
 // coins grinds shares for the sponsor, has it price and co-sign a comment on
 // a test page, sends it to iad, waits for it to land, and reads it back from
 // ams. Then it reads a known account's Moniker card and photo from ams, as
@@ -7,9 +9,9 @@
 // it was given. It first logs the sponsor's coins on the chain and the site's
 // fund at the sponsor: a measurement over the day, never a failure.
 //
-//   node e2e/live.mjs
+//   node e2e/live.mjs [--post]
 //
-// It posts one real comment, under adalinxx.github.io/riposte/live-check.
+// --post writes one real comment, under adalinxx.github.io/riposte/live-check.
 import { createHash } from "node:crypto";
 import * as sdk from "../vendor/lattice-sdk.js";
 import { createRiposte } from "../src/index.mjs";
@@ -21,11 +23,12 @@ import { authorName } from "../widget/author.mjs";
 const NODE = "https://lattice-testnet-apps-iad.fly.dev";
 const SPONSOR = "https://lattice-testnet-apps-iad.fly.dev:8650/sponsor";
 const SECOND = "https://ams.testnet.lattice.build";
-const CHAIN = ["Nexus", "testnet", "riposte-1fab4d"];
+const CHAIN = ["Nexus", "riposte"];
+const POST = process.argv.includes("--post");
 const SITE = "adalinxx.github.io";
 const PAGE = "adalinxx.github.io/riposte/live-check";
 // How long each step is given. A deploy restarts the sponsor for a minute or
-// two; blocks are about 2.5 minutes apart.
+// two; blocks aim for 30 seconds apart, and come slower when few mine.
 const UNPRICEABLE_MINUTES = 5;
 const LAND_MINUTES = 20;
 const SECOND_MINUTES = 5;
@@ -119,7 +122,7 @@ const me = sdk.accountFromPrivateKey(sdk.generatePrivateKey());
 const page = await r.pageKey(SITE, PAGE);
 const text = `Live check ${new Date().toISOString()}`;
 const write = r.comment(page, me.address, { text, name: "live check" });
-log(`reader ${me.address}, comment ${write.id} on ${PAGE}`);
+if (POST) log(`reader ${me.address}, comment ${write.id} on ${PAGE}`);
 
 // Whether readers' work repays the fees: the sponsor's coins on the chain, and what the site's fund backs.
 try {
@@ -137,42 +140,53 @@ try {
   log(`sponsor balance and fund unread: ${error.message}`);
 }
 
-step("1. the sponsor prices and co-signs the comment");
-const { body, signatures } = await sponsored(transaction({ owner: me.address, actions: write.actions, nonce: 0n, chainPath: CHAIN }), r.fundPrefixes(r.siteOf(page)));
-log(`  sponsored in ${minutes(stepStarted)} min`);
-
-step("2. iad takes it");
-const { publicKey, signature } = sdk.signTransactionBody(body, me.privateKey);
-const submitted = await fetch(`${NODE}/transactions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sdk.transactionPayload({ ...signatures, [publicKey]: signature }, body)), signal: AbortSignal.timeout(30_000) });
-const answer = await submitted.text();
-if (!submitted.ok) fail(`iad refused the comment: ${submitted.status} ${answer.trim()}`);
-log(`  ${submitted.status} ${answer.trim().slice(0, 200)}`);
-
-step("3. it lands");
-for (let deadline = Date.now() + LAND_MINUTES * 60_000; ; ) {
-  const nonce = await nonceAt(me.address).catch((error) => (log(`  ${error.message}`), 0n));
-  if (nonce >= 1n) break;
-  if (Date.now() > deadline) fail(`not landed after ${minutes(stepStarted)} min`);
-  await sleep(15_000);
-}
-log(`  landed in ${minutes(stepStarted)} min`);
-
-step("4. ams has it");
-const second = createRiposte({ sdk, chain: CHAIN, nodes: [SECOND], freshFor: 0 });
-const key = r.commentKey(page, me.address, write.id);
-let seen;
-for (let deadline = Date.now() + SECOND_MINUTES * 60_000; ; ) {
-  try {
-    const value = await (await second.state({ fresh: true })).get(key);
-    seen = value === undefined ? "nothing" : r.parseComment(value);
-    if (seen?.text === text) break;
-  } catch (error) {
-    seen = error.message;
+if (!POST) {
+  step("1. the sponsor prices Riposte");
+  await ask("work", { chain: CHAIN.join("/") });
+  for (const node of [NODE, SECOND]) {
+    step(`2. ${new URL(node).host} serves the thread`);
+    const one = createRiposte({ sdk, chain: CHAIN, nodes: [node], freshFor: 0 });
+    const comments = await (await one.page({ name: PAGE, site: SITE })).comments();
+    log(`  ${comments.length} comments`);
   }
-  if (Date.now() > deadline) fail(`ams doesn't have it after ${minutes(stepStarted)} min (reads ${JSON.stringify(seen)})`);
-  await sleep(10_000);
+} else {
+  step("1. the sponsor prices and co-signs the comment");
+  const { body, signatures } = await sponsored(transaction({ owner: me.address, actions: write.actions, nonce: 0n, chainPath: CHAIN }), r.fundPrefixes(r.siteOf(page)));
+  log(`  sponsored in ${minutes(stepStarted)} min`);
+
+  step("2. iad takes it");
+  const { publicKey, signature } = sdk.signTransactionBody(body, me.privateKey);
+  const submitted = await fetch(`${NODE}/transactions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sdk.transactionPayload({ ...signatures, [publicKey]: signature }, body)), signal: AbortSignal.timeout(30_000) });
+  const answer = await submitted.text();
+  if (!submitted.ok) fail(`iad refused the comment: ${submitted.status} ${answer.trim()}`);
+  log(`  ${submitted.status} ${answer.trim().slice(0, 200)}`);
+
+  step("3. it lands");
+  for (let deadline = Date.now() + LAND_MINUTES * 60_000; ; ) {
+    const nonce = await nonceAt(me.address).catch((error) => (log(`  ${error.message}`), 0n));
+    if (nonce >= 1n) break;
+    if (Date.now() > deadline) fail(`not landed after ${minutes(stepStarted)} min`);
+    await sleep(15_000);
+  }
+  log(`  landed in ${minutes(stepStarted)} min`);
+
+  step("4. ams has it");
+  const second = createRiposte({ sdk, chain: CHAIN, nodes: [SECOND], freshFor: 0 });
+  const key = r.commentKey(page, me.address, write.id);
+  let seen;
+  for (let deadline = Date.now() + SECOND_MINUTES * 60_000; ; ) {
+    try {
+      const value = await (await second.state({ fresh: true })).get(key);
+      seen = value === undefined ? "nothing" : r.parseComment(value);
+      if (seen?.text === text) break;
+    } catch (error) {
+      seen = error.message;
+    }
+    if (Date.now() > deadline) fail(`ams doesn't have it after ${minutes(stepStarted)} min (reads ${JSON.stringify(seen)})`);
+    await sleep(10_000);
+  }
+  log(`  ams reads it back in ${minutes(stepStarted)} min: ${JSON.stringify(seen)}`);
 }
-log(`  ams reads it back in ${minutes(stepStarted)} min: ${JSON.stringify(seen)}`);
 
 step("5. ams serves Moniker: a known author's card and photo");
 const moniker = createMoniker({ sdk, nodes: [SECOND], freshFor: 0 });

@@ -49,6 +49,7 @@ import { authorName } from "../widget/author.mjs";
 import { createRiposte } from "../src/index.mjs";
 import * as r from "../src/records.mjs";
 import { transaction } from "../src/wallet.mjs";
+import { up } from "./node.mjs";
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const RIPOSTE = ["Nexus", "riposte"];
@@ -382,7 +383,7 @@ try {
   configure((topology) => {
     topology.mine.recipients = { Nexus: account().address, [RIPOSTE.join("/")]: sponsor.address, [MONIKER.join("/")]: sponsor.address };
   });
-  lattice("up");
+  await up(root, `${node}/health`);
   await mine();
   await until("the sponsor's first coins", async () => (await balance(RIPOSTE, sponsor.address)) > 10n);
   const log = openSync(`${root}/sponsor.log`, "a");

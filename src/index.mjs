@@ -13,9 +13,9 @@ import * as records from "./records.mjs";
 import { anyHost, tip, view, volumeLoader } from "./state.mjs";
 import { writeRequest } from "./wallet.mjs";
 
-/** Where Riposte lives now: its testnet trial chain on the shared app hosts. */
+/** Where Riposte lives: its mainnet chain, on the shared app hosts. */
 export const DEFAULTS = {
-  chain: ["Nexus", "testnet", "riposte-1fab4d"],
+  chain: ["Nexus", "riposte"],
   nodes: ["https://lattice-testnet-apps-iad.fly.dev", "https://ams.testnet.lattice.build"],
   // How long a read state is reused before asking for the tip again.
   freshFor: 10_000,

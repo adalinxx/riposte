@@ -9,7 +9,8 @@ Disqus or giscus replacement that is one script tag.
 ```
 
 **Try it:** https://riposte.page/ (a guestbook) and
-https://riposte.page/demo/ (a blog post). Both run on testnet.
+https://riposte.page/demo/ (a blog post). Both run on mainnet, so what you
+post there is kept for good.
 
 - **No account wall.** A reader's first comment makes a passkey in
   [Selfhold](https://wallet.selfhold.app/). There's no email, password or
@@ -183,13 +184,21 @@ second reader sees it folded:
   node --test widget.test.mjs)
 ```
 
-## Trial
+## Chain
 
-The trial chain is `Nexus/testnet/riposte-1fab4d`, from `chain/spec.json`
-(policy module `bafyreifd4hg4pewgxqej6twemu3f6cqznd5at35xha2wt62zn25w6jtd3u`).
-It was created on the operator's Mac node, which merge-mines it. Its premine
-goes to a test key that is not in this repository. The shared testnet app
-hosts `lattice-testnet-apps-iad` and `-ams` host it. The fee sponsor on iad
-pays Riposte's fees from a float of 100,000 sent from the premine, and
-takes site funds (`--funds`), so a site can lend it more float for its own
-pages.
+Riposte's chain is `Nexus/riposte`, on mainnet, from `chain/spec.json`
+(policy module `bafyreifd4hg4pewgxqej6twemu3f6cqznd5at35xha2wt62zn25w6jtd3u`):
+
+- **No premine.** Every coin comes from mining: 1,000 a block, halving every
+  4,207,680 blocks, about four years at the 30-second target.
+- **Mining pays the fees.** The operator's miner pays its rewards to the fee
+  sponsor's account, which pays readers' fees with them.
+- **For good.** A deleted comment leaves the chain's current state, but the
+  blocks that carried it stay in its history.
+
+The shared app hosts `lattice-testnet-apps-iad` and `-ams` host it, and the
+fee sponsor on iad takes site funds (`--funds`), so a site can lend it more
+float for its own pages.
+
+`node e2e/live.mjs` checks those hosts and only reads. With `--post` it also
+posts one real comment, which mainnet keeps.

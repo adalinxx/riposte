@@ -135,10 +135,10 @@ function walletMessage(error) {
     return `${why} Try again in a few minutes.`;
   }
   const text = String(error?.message ?? error);
-  if (error?.code === "PopupBlocked") return "Your browser blocked Selfhold's window. Allow pop-ups for this site, then try again.";
-  if (error?.code === "Closed") return "Selfhold's window was closed. Nothing was sent.";
-  if (/just declined|in a moment/i.test(text)) return "Selfhold waits a few seconds after a decline. Try again in a moment.";
-  if (/declined|rejected|denied/i.test(text)) return "You declined it in Selfhold. Nothing was sent.";
+  if (error?.code === "PopupBlocked") return "Your browser blocked your wallet's window. Allow pop-ups for this site, then try again.";
+  if (error?.code === "Closed") return "Your wallet's window was closed. Nothing was sent.";
+  if (/just declined|in a moment/i.test(text)) return "Your wallet waits a few seconds after a decline. Try again in a moment.";
+  if (/declined|rejected|denied/i.test(text)) return "You declined it in your wallet. Nothing was sent.";
   return text;
 }
 
@@ -312,7 +312,7 @@ async function mount(element) {
         ${reply ? `<button type="button" class="cancel" data-act="cancel">Cancel</button>` : ""}
         <button class="post" type="submit" ${state.busy ? "disabled" : ""}>${me ? (reply ? "Reply" : "Post") : "Sign in to post"}</button>
       </div>
-      ${reply ? "" : `<p class="note">${me ? "Posting opens Selfhold to sign. This device pays with a few seconds of work: no coins, no captcha." : "No account to make: Selfhold signs your comment with a passkey on this device, and a few seconds of its work pays for it. No email, no captcha, no ads."}</p>`}
+      ${reply ? "" : `<p class="note">${me ? "Posting opens your wallet to sign. This device pays with a few seconds of work: no coins, no captcha." : "No account to make: a passkey on this device signs your comment, and a few seconds of its work pays for it. No email, no captcha, no ads."}</p>`}
       ${reply ? "" : `<p class="status${state.bad ? " bad" : ""}" role="status" ${state.status ? "" : "hidden"}>${esc(state.status)}</p>`}
     </form>`;
   }
@@ -433,7 +433,7 @@ async function mount(element) {
 
   async function signIn() {
     try {
-      say("Opening Selfhold…");
+      say("Opening your wallet…");
       state.me = await wallet.connect();
       lookUp([state.me]);
       say("");
@@ -461,7 +461,7 @@ async function mount(element) {
       if (last === "dropped") lost(state.inflight);
       settle(null);
       show?.();
-      say("Approve it in Selfhold…");
+      say("Approve it in your wallet…");
       const answer = await run({ wallet, account: state.me, progress: (text) => say(`${text}…`.replace(/[.…]+…$/, "…")) });
       const sent = answer?.sent ?? answer;
       if (sent?.transactionCID && sent.host && sent.nonce !== undefined) {

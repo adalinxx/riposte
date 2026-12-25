@@ -385,6 +385,7 @@ test("a write the node really loses offers Retry, and Retry lands it", async () 
   // block mined, a restart loses it for real.
   const { dirname } = await import("node:path");
   const { execFileSync } = await import("node:child_process");
+  const { up } = await import("../node.mjs");
   const root = dirname(keepFile);
   const lattice = (...args) => execFileSync(process.env.LATTICE, [...args, "--root", root], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   const pooled = async () => (await (await fetch(`${keep.node}/api/mempool?chainPath=${keep.chain}`, { cache: "no-store" })).json().catch(() => ({}))).count ?? 0;
@@ -399,7 +400,8 @@ test("a write the node really loses offers Retry, and Retry lands it", async () 
     await expect(mine).toHaveClass(/pending/);
     await until("the node pools it", async () => (await pooled()) > 0, 120);
     lattice("down");
-    lattice("up");
+    await until("the node stops", async () => !(await fetch(`${keep.node}/health`).catch(() => null)), 90);
+    await up(root, `${keep.node}/health`);
     await until("the node is back", async () => (await fetch(`${keep.node}/api/mempool?chainPath=${keep.chain}`).catch(() => null))?.ok, 120);
     assert.equal(await pooled(), 0, "the restart lost it");
   } finally {

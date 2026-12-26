@@ -13,14 +13,16 @@
   body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   a { color: var(--accent); }
   .wrap { max-width: 860px; margin: 0 auto; padding: 0 20px; }
-  header.top { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+  header.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 18px; padding: 14px 0; }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 750; font-size: 1.1em; color: inherit; text-decoration: none; }
   .brand img { width: 28px; height: 28px; }
-  nav a { color: var(--muted); text-decoration: none; margin-left: 18px; font-size: .95em; }
+  nav { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  nav a { color: var(--muted); text-decoration: none; padding: 6px 0; white-space: nowrap; font-size: .95em; }
   nav a:hover { color: var(--fg); }
   .hero { padding: 48px 0 28px; }
   .hero h1 { font-size: clamp(2em, 5.5vw, 3.2em); line-height: 1.08; letter-spacing: -.02em; margin: 0 0 18px; }
   .hero h1 em { font-style: normal; color: var(--accent); }
+  .nobr { white-space: nowrap; }
   .hero p { font-size: 1.15em; color: var(--muted); max-width: 640px; margin: 0 0 26px; }
   .cta { display: flex; gap: 12px; flex-wrap: wrap; }
   .btn { display: inline-block; padding: 10px 18px; border-radius: 9px; font-weight: 650; text-decoration: none; border: 1px solid var(--line); color: var(--fg); background: var(--card); cursor: pointer; font: inherit; font-weight: 650; }
@@ -56,6 +58,27 @@
   .note { background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; padding: 10px 14px; font-size: .92em; color: var(--muted); margin-top: 18px; }
   #riposte { margin-top: 10px; }
   footer { padding: 30px 0 60px; color: var(--muted); font-size: .9em; border-top: 1px solid var(--line); }
+  @media (max-width: 640px) {
+    .hero { padding: 24px 0 20px; }
+    .hero p { font-size: 1.05em; }
+    .cta .btn { flex: 1 1 auto; text-align: center; }
+    section { padding: 28px 0; }
+    /* Code wraps, below its Copy button. */
+    .snippet pre { white-space: pre-wrap; overflow-wrap: anywhere; padding-top: 48px; }
+    .tabs button, .copy { padding: 7px 14px; }
+    summary { padding: 6px 0; }
+    /* The comparison stacks: a block per question, a line per service. */
+    table, tbody, tr, th, td { display: block; }
+    tr:first-child { display: none; }
+    tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    th, td { padding: 3px 0; border: 0; }
+    td { display: grid; grid-template-columns: 6.5em 1fr; gap: 12px; }
+    td::before { color: var(--muted); font-weight: 400; }
+    td:nth-child(2)::before { content: "Riposte"; color: var(--accent); font-weight: 650; }
+    td:nth-child(3)::before { content: "Disqus"; }
+    td:nth-child(4)::before { content: "giscus / utterances"; }
+    td:nth-child(5)::before { content: "Self-hosted"; }
+  }
 </style>
 </head>
 <body>
@@ -66,7 +89,7 @@
   </header>
 
   <div class="hero">
-    <h1>Comments for static sites.<br><em>No server. No sign-up. No ads.</em></h1>
+    <h1>Comments for static sites.<br><em>No server. <span class="nobr">No sign-up.</span> No ads.</em></h1>
     <p>Paste one script tag. Readers post with a passkey and a few seconds of their device's work, so there's no account wall and no captcha. The comments live on a public chain, not on your server or ours.</p>
     <div class="cta"><a class="btn primary" href="#install">Add it to your site</a><a class="btn" href="demo/">See it on a blog post</a></div>
     <div class="snippet"><pre id="snippet-top"></pre><button class="btn copy" data-copy="snippet-top">Copy</button></div>

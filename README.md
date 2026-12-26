@@ -59,6 +59,18 @@ To moderate, open a post, choose **Moderator sign-in** under the comments
 and use the account named in `data-moderators`. **Hide** and **Block
 author** then appear on each comment.
 
+A site can also name an account kept in a key file (`lattice key generate
+--out <key file>`), for a moderator who isn't one person's passkey.
+`moderate.mjs` marks with it, and holds no coins: the machine's work pays.
+
+```sh
+node moderate.mjs list example.com example.com/post
+node moderate.mjs hide example.com example.com/post <author>/<id> <key file>   # or show
+node moderate.mjs block example.com example.com/post <author> <key file>       # or unblock
+```
+
+The second argument is the site's host, the third the thread's `data-page`.
+
 ## Records
 
 | Key | Value | Written by |

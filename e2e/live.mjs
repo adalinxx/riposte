@@ -12,11 +12,11 @@
 //   node e2e/live.mjs [--post]
 //
 // --post writes one real comment, under adalinxx.github.io/riposte/live-check.
-import { createHash } from "node:crypto";
 import * as sdk from "../vendor/lattice-sdk.js";
 import { createRiposte } from "../src/index.mjs";
 import * as r from "../src/records.mjs";
 import { transaction } from "../src/wallet.mjs";
+import { sponsored } from "../src/sponsored.mjs";
 import { createMoniker } from "../vendor/moniker/index.mjs";
 import { authorName } from "../widget/author.mjs";
 
@@ -65,52 +65,6 @@ async function ask(path, body) {
   }
 }
 
-/** The nonces in `work`'s range whose SHA-256 over its prefix and the nonce (8 bytes, big-endian) is at or under its share target. */
-function* shares(work) {
-  const prefix = Buffer.from(work.prefixHex, "hex");
-  const target = BigInt(`0x${work.shareTarget}`);
-  const input = Buffer.alloc(prefix.length + 8);
-  prefix.copy(input);
-  for (let n = BigInt(work.startNonce), end = n + BigInt(work.count); n < end; n++) {
-    input.writeBigUInt64BE(n, prefix.length);
-    if (BigInt(`0x${createHash("sha256").update(input).digest("hex")}`) <= target) yield n;
-  }
-}
-
-/** `draft` with the sponsor's fee debit and signature, earned with shares of work, as Selfhold's window does. */
-async function sponsored(draft, fund) {
-  const toWire = (body) => sdk.transactionPayload({}, body).transaction.body;
-  const fromWire = (body) => ({ ...body, accountActions: body.accountActions.map((a) => ({ owner: a.owner, delta: BigInt(a.delta) })), nonce: BigInt(body.nonce) });
-  let client;
-  let ground = 0;
-  for (let round = 0; round < 20; round++) {
-    if (client) {
-      try {
-        const answer = await ask("sponsor", { client, fund, transaction: { signatures: {}, body: toWire(draft) } });
-        log(`  co-signed after ${ground} shares`);
-        return { body: fromWire(answer.transaction.body), signatures: answer.transaction.signatures };
-      } catch (error) {
-        if (error.status === 400 && /client token/.test(error.message)) client = undefined;
-        else if (error.status !== 402) throw error;
-      }
-    }
-    const work = await ask("work", { ...(client && { client }), chain: CHAIN.join("/") });
-    client = work.client;
-    for (const nonce of shares(work)) {
-      try {
-        const { credit } = await ask("shares", { assignment: work.assignment, nonce: String(nonce) });
-        ground++;
-        if (BigInt(credit) >= BigInt(work.fee)) break;
-      } catch (error) {
-        // Stale work: the chain moved on. Ask again.
-        if (error.status === 400 || error.status === 410) break;
-        throw error;
-      }
-    }
-  }
-  fail(`sponsor took ${ground} shares over 20 rounds and never co-signed`);
-}
-
 async function nonceAt(address) {
   const response = await fetch(`${NODE}/api/state/account/${address}?chainPath=${CHAIN.join("/")}`, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
   if (response.status === 404) return 0n;
@@ -151,7 +105,7 @@ if (!POST) {
   }
 } else {
   step("1. the sponsor prices and co-signs the comment");
-  const { body, signatures } = await sponsored(transaction({ owner: me.address, actions: write.actions, nonce: 0n, chainPath: CHAIN }), r.fundPrefixes(r.siteOf(page)));
+  const { body, signatures } = await sponsored(transaction({ owner: me.address, actions: write.actions, nonce: 0n, chainPath: CHAIN }), { ask, log, fund: r.fundPrefixes(r.siteOf(page)) });
   log(`  sponsored in ${minutes(stepStarted)} min`);
 
   step("2. iad takes it");

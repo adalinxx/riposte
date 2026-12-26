@@ -453,6 +453,20 @@ try {
   await page.mute(bob.address, as(mod), false);
   await until("the unmute lands", async () => (await page.muted(mod.address)).size === 0);
   console.log("  the moderator hid a comment and blocked, then unblocked, an account; nothing was deleted");
+  // The same from a key file, by the command: show the spam again, then hide it.
+  const modKey = `${root}/moderator.json`;
+  writeFileSync(modKey, JSON.stringify({ address: mod.address, privateKey: Buffer.from(mod.privateKey).toString("hex") }), { mode: 0o600 });
+  const moderate = (...args) => {
+    const child = spawn(process.execPath, [here("../moderate.mjs"), ...args], { stdio: ["ignore", "inherit", "inherit"], env: { ...process.env, RIPOSTE_NODE: node, RIPOSTE_SPONSOR: sponsorURL } });
+    return once(child, "exit").then(([code]) => assert.equal(code, 0, `moderate ${args[0]}`));
+  };
+  const where = ["blog.example.com", r.pageName(POST)];
+  await nonce(RIPOSTE, mod).then((n) => unuse(RIPOSTE, mod, n)); // the last mark has landed
+  await moderate("show", ...where, `${bob.address}/${spam}`, modKey);
+  assert.equal((await page.hidden([mod.address], { fresh: true })).comments.size, 0);
+  await moderate("hide", ...where, `${bob.address}/${spam}`, modKey);
+  assert.deepEqual([...(await page.hidden([mod.address], { fresh: true })).comments], [`${bob.address}/${spam}`]);
+  console.log("  the moderate command did the same from a key file");
 
   // ------------------------------------------------------------ what the policy refuses, fee paid or not
   const state = await riposte.state({ fresh: true });
